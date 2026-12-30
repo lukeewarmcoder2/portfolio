@@ -1,0 +1,247 @@
+namespace portfolio_math
+
+// Golden-angle spiral constant: pi * (3 - sqrt(5)) ~= 2.399963229728653 rad
+pub const GOLDEN_ANGLE: f64 = 2.399963229728653
+
+// Gaussian radial falloff: g(r) = exp(-r^2 / (2 * sigma^2))
+@export("blood_gaussian_falloff")
+pub fn gaussian_falloff(distance: f64, sigma: f64) -> f64 {
+    if (sigma <= 0.0) {
+        return 0.0
+    }
+    let ratio = distance / sigma
+    std.f64.exp(-0.5 * ratio * ratio)
+}
+
+// Frame-rate independent exponential damping: lerp(current, target, 1 - exp(-lambda * dt))
+@export("blood_golden_damp")
+pub fn golden_damp(current: f64, target: f64, lambda: f64, dt: f64) -> f64 {
+    let safe_dt = std.f64.clamp(dt, 0.0, 0.1)
+    let alpha = 1.0 - std.f64.exp(-lambda * safe_dt)
+    std.f64.lerp(current, target, alpha)
+}
+
+// Quintic ease-out curve: f(t) = 1 - (1 - t)^5
+@export("blood_ease_out_quint")
+pub fn ease_out_quint(t: f64) -> f64 {
+    let u = 1.0 - std.f64.clamp(t, 0.0, 1.0)
+    let u2 = u * u
+    1.0 - u2 * u2 * u
+}
+
+// Uniform point on S^2 via golden-angle Fibonacci spiral
+@export("blood_fibonacci_point")
+pub fn fibonacci_point(
+    index: u32,
+    total: u32,
+    radius: f64,
+    mut out_x: f64,
+    mut out_y: f64,
+    mut out_z: f64,
+) {
+    let safe_total = if (total > 1) { total } else { 1 }
+    let denom = if (safe_total > 1) { (safe_total - 1).to_f64() } else { 1.0 }
+    let idx_f = index.to_f64()
+    let y = 1.0 - (idx_f / denom) * 2.0
+    let radial_sq = std.f64.max(0.0, 1.0 - y * y)
+    let radial = std.f64.sqrt(radial_sq)
+    let theta = GOLDEN_ANGLE * idx_f
+
+    out_x = std.f64.cos(theta) * radial * radius
+    out_y = y * radius
+    out_z = std.f64.sin(theta) * radial * radius
+}
+
+// Step all 3D particles in-place and write near-plane clipped projections into out_buf.
+//
+// Buffer layouts (flat f64 arrays):
+//   base_in  [count * 6]: [bx, by, bz, radius, opacity, hue]
+//   state_io [count * 4]: [ox, oy, phase, freq]
+//   out_buf  [count * 7]: [sx, sy, scale, z, opacity, radius, hue]
+//
+// Returns the number of visible projected particles written to out_buf.
+@export("blood_step_particles")
+pub fn step_particles(
+    count: u32,
+    base_in: [f64],
+    mut state_io: [f64],
+    mut out_buf: [f64],
+    elapsed: f64,
+    dt: f64,
+    angle_x: f64,
+    angle_y: f64,
+    fov: f64,
+    min_depth: f64,
+    cx: f64,
+    cy: f64,
+    mouse_x: f64,
+    mouse_y: f64,
+    mouse_active: bool,
+    sigma: f64,
+) -> u32 {
+    let n = count.to_u64()
+    if (base_in.len() < n * 6 || state_io.len() < n * 4 || out_buf.len() < n * 7) {
+        return 0
+    }
+
+    let cos_y = std.f64.cos(angle_y)
+    let sin_y = std.f64.sin(angle_y)
+    let cos_x = std.f64.cos(angle_x)
+    let sin_x = std.f64.sin(angle_x)
+    let max_mouse_dist = sigma * 2.4
+
+    let out_count: u64 = 0
+
+    for i in 0..n {
+        let bi = i * 6
+        let si = i * 4
+
+        let bx = base_in[bi]
+        let by = base_in[bi + 1]
+        let bz = base_in[bi + 2]
+        let base_radius = base_in[bi + 3]
+        let base_opacity = base_in[bi + 4]
+        let hue = base_in[bi + 5]
+
+        let ox = state_io[si]
+        let oy = state_io[si + 1]
+        let phase = state_io[si + 2]
+        let freq = state_io[si + 3]
+
+        // Harmonic radial breathing
+        let breathe = 1.0 + std.f64.sin(elapsed * freq + phase) * 0.035
+        let x0 = bx * breathe + ox
+        let y0 = by * breathe + oy
+        let z0 = bz * breathe
+
+        // Rotation Y then X: Rx(angle_x) * Ry(angle_y)
+        let x1 = x0 * cos_y + z0 * sin_y
+        let z1 = -x0 * sin_y + z0 * cos_y
+        let y2 = y0 * cos_x - z1 * sin_x
+        let z2 = y0 * sin_x + z1 * cos_x
+
+        // Near-plane clipped perspective projection
+        let depth = fov + z2
+        if (depth <= min_depth) {
+            state_io[si] = golden_damp(ox, 0.0, 2.5, dt)
+            state_io[si + 1] = golden_damp(oy, 0.0, 2.5, dt)
+            continue
+        }
+
+        let scale = fov / depth
+        let sx = x1 * scale + cx
+        let sy = y2 * scale + cy
+
+        // Gaussian cursor repulsion with elastic damping back to origin
+        let next_ox = golden_damp(ox, 0.0, 2.2, dt)
+        let next_oy = golden_damp(oy, 0.0, 2.2, dt)
+        if (mouse_active) {
+            let dx = sx - mouse_x
+            let dy = sy - mouse_y
+            let dist = std.f64.hypot(dx, dy)
+            if (dist > 0.001 && dist < max_mouse_dist) {
+                let falloff = gaussian_falloff(dist, sigma)
+                let push = falloff * 58.0
+                next_ox = golden_damp(ox, (dx / dist) * push, 6.0, dt)
+                next_oy = golden_damp(oy, (dy / dist) * push, 6.0, dt)
+            }
+        }
+        state_io[si] = next_ox
+        state_io[si + 1] = next_oy
+
+        let pulse = 0.8 + 0.2 * std.f64.sin(elapsed * (freq * 1.4) + phase)
+        let depth_fade = std.f64.clamp(scale, 0.22, 1.15)
+        let opacity = base_opacity * pulse * depth_fade
+        let radius = std.f64.max(0.7, base_radius * scale)
+
+        let oi = out_count * 7
+        out_buf[oi] = sx
+        out_buf[oi + 1] = sy
+        out_buf[oi + 2] = scale
+        out_buf[oi + 3] = z2
+        out_buf[oi + 4] = opacity
+        out_buf[oi + 5] = radius
+        out_buf[oi + 6] = hue
+        out_count += 1
+    }
+
+    out_count.to_u32()
+}
+
+test "gaussian falloff decays smoothly and handles non-positive sigma" {
+    assert gaussian_falloff(0.0, 100.0) == 1.0
+    assert gaussian_falloff(50.0, 0.0) == 0.0
+    assert gaussian_falloff(50.0, -10.0) == 0.0
+    let at_sigma = gaussian_falloff(100.0, 100.0)
+    assert std.f64.abs(at_sigma - 0.6065306597126334) < 0.0000001
+}
+
+test "golden damp approaches target monotonically and clamps dt" {
+    assert golden_damp(10.0, 20.0, 5.0, 0.0) == 10.0
+    let mid = golden_damp(0.0, 10.0, 4.0, 0.016)
+    assert mid > 0.0 && mid < 10.0
+    let clamped_a = golden_damp(0.0, 10.0, 4.0, 0.1)
+    let clamped_b = golden_damp(0.0, 10.0, 4.0, 5.0)
+    assert std.f64.abs(clamped_a - clamped_b) < 0.000000001
+}
+
+test "ease_out_quint endpoints and interior" {
+    assert ease_out_quint(-0.5) == 0.0
+    assert ease_out_quint(0.0) == 0.0
+    assert ease_out_quint(1.0) == 1.0
+    assert ease_out_quint(1.5) == 1.0
+    assert std.f64.abs(ease_out_quint(0.5) - 0.96875) < 0.0000001
+}
+
+test "fibonacci_point sits on sphere of requested radius" {
+    let x: f64 = 0.0
+    let y: f64 = 0.0
+    let z: f64 = 0.0
+    fibonacci_point(0, 10, 100.0, mut x, mut y, mut z)
+    assert std.f64.abs(x) < 0.000001
+    assert std.f64.abs(y - 100.0) < 0.000001
+    assert std.f64.abs(z) < 0.000001
+
+    fibonacci_point(4, 10, 100.0, mut x, mut y, mut z)
+    let r = std.f64.sqrt(x * x + y * y + z * z)
+    assert std.f64.abs(r - 100.0) < 0.000001
+}
+
+test "step_particles clips behind near plane and projects visible vertex" {
+    // Particle 0: centered at origin (visible)
+    // Particle 1: z = -500 with fov = 560, min_depth = 90 -> depth = 60 <= 90 (clipped)
+    let base: Vec<f64> = [
+        0.0, 0.0, 0.0, 2.0, 0.5, 200.0,
+        0.0, 0.0, -500.0, 2.0, 0.5, 220.0,
+    ]
+    let state: Vec<f64> = [
+        0.0, 0.0, 0.0, 1.0,
+        0.0, 0.0, 0.0, 1.0,
+    ]
+    let out: Vec<f64> = Vec.filled(14, 0.0)
+
+    let visible = step_particles(
+        2,
+        base.view_of(),
+        mut state.items.slice_mut(0, 8),
+        mut out.items.slice_mut(0, 14),
+        0.0,
+        0.016,
+        0.0,
+        0.0,
+        560.0,
+        90.0,
+        500.0,
+        300.0,
+        0.0,
+        0.0,
+        false,
+        115.0,
+    )
+
+    assert visible == 1
+    assert std.f64.abs(out[0] - 500.0) < 0.000001
+    assert std.f64.abs(out[1] - 300.0) < 0.000001
+    assert std.f64.abs(out[2] - 1.0) < 0.000001
+    assert std.f64.abs(out[6] - 200.0) < 0.000001
+}

@@ -1,0 +1,13 @@
+Package {
+    name: "portfolio_math"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: [
+            "blood_gaussian_falloff",
+            "blood_golden_damp",
+            "blood_ease_out_quint",
+            "blood_fibonacci_point",
+            "blood_step_particles",
+        ]
+    }
+}

@@ -1,87 +1,132 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { damp } from '../lib/math';
 
+const QUERY = '(pointer: fine) and (hover: hover) and (prefers-reduced-motion: no-preference)';
+
+function subscribeFinePointer(callback) {
+    const mq = window.matchMedia(QUERY);
+    mq.addEventListener('change', callback);
+    return () => mq.removeEventListener('change', callback);
+}
+
+function getFinePointerSnapshot() {
+    return window.matchMedia(QUERY).matches;
+}
+
+function getServerSnapshot() {
+    return false;
+}
+
+/**
+ * Subtle precision cursor for fine-pointer desktop devices.
+ * Uses useSyncExternalStore for hydration safety and frame-rate independent
+ * exponential damping with zero React re-renders per frame.
+ */
 export default function CustomCursor() {
+    const enabled = useSyncExternalStore(
+        subscribeFinePointer,
+        getFinePointerSnapshot,
+        getServerSnapshot
+    );
     const dotRef = useRef(null);
-    const glowRef = useRef(null);
-    const [visible, setVisible] = useState(false);
+    const ringRef = useRef(null);
 
     useEffect(() => {
-        if (typeof window === 'undefined') return;
-        const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-        if (isTouchDevice) return;
+        if (!enabled) return undefined;
 
-        let mx = -100, my = -100;
-        let gx = -100, gy = -100;
+        let mx = -100;
+        let my = -100;
+        let rx = -100;
+        let ry = -100;
+        let isHoveringInteractive = false;
+        let isVisible = false;
+        let lastTime = performance.now();
+        let rafId = null;
+
+        const syncOpacity = () => {
+            const o = isVisible ? '1' : '0';
+            if (dotRef.current) dotRef.current.style.opacity = o;
+            if (ringRef.current) ringRef.current.style.opacity = o;
+        };
 
         const onMove = (e) => {
             mx = e.clientX;
             my = e.clientY;
-            if (!visible) setVisible(true);
+            if (!isVisible) {
+                isVisible = true;
+                rx = mx;
+                ry = my;
+                syncOpacity();
+            }
+            const target = e.target;
+            isHoveringInteractive = Boolean(
+                target && target.closest && target.closest('a, button, input, textarea, [role="button"]')
+            );
         };
 
-        const onLeave = () => setVisible(false);
-        const onEnter = () => setVisible(true);
+        const onLeave = () => {
+            isVisible = false;
+            syncOpacity();
+        };
+
+        const tick = (now) => {
+            const dt = (now - lastTime) / 1000;
+            lastTime = now;
+
+            rx = damp(rx, mx, 11, dt);
+            ry = damp(ry, my, 11, dt);
+
+            if (dotRef.current) {
+                dotRef.current.style.transform = `translate3d(${mx - 3}px, ${my - 3}px, 0)`;
+            }
+            if (ringRef.current) {
+                const scale = isHoveringInteractive ? 1.45 : 1;
+                ringRef.current.style.transform = `translate3d(${rx - 18}px, ${ry - 18}px, 0) scale(${scale})`;
+            }
+
+            rafId = requestAnimationFrame(tick);
+        };
 
         window.addEventListener('mousemove', onMove, { passive: true });
         document.addEventListener('mouseleave', onLeave);
-        document.addEventListener('mouseenter', onEnter);
-
-        let raf;
-        const tick = () => {
-            gx += (mx - gx) * 0.15;
-            gy += (my - gy) * 0.15;
-
-            if (dotRef.current) {
-                dotRef.current.style.transform = `translate(${mx - 4}px, ${my - 4}px)`;
-            }
-            if (glowRef.current) {
-                glowRef.current.style.transform = `translate(${gx - 20}px, ${gy - 20}px)`;
-            }
-            raf = requestAnimationFrame(tick);
-        };
-        tick();
+        rafId = requestAnimationFrame(tick);
 
         return () => {
             window.removeEventListener('mousemove', onMove);
             document.removeEventListener('mouseleave', onLeave);
-            document.removeEventListener('mouseenter', onEnter);
-            cancelAnimationFrame(raf);
+            if (rafId !== null) cancelAnimationFrame(rafId);
         };
-    }, [visible]);
+    }, [enabled]);
 
-    if (typeof window !== 'undefined') {
-        const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-        if (isTouchDevice) return null;
-    }
+    if (!enabled) return null;
 
     return (
         <>
             <div
                 ref={dotRef}
-                className="fixed top-0 left-0 z-[9999] pointer-events-none"
+                className="fixed top-0 left-0 z-[9999] pointer-events-none rounded-full"
                 style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
+                    width: 6,
+                    height: 6,
                     background: '#00f0ff',
-                    opacity: visible ? 1 : 0,
-                    transition: 'opacity 0.3s',
+                    opacity: 0,
+                    transition: 'opacity 0.25s ease',
                     mixBlendMode: 'screen',
                 }}
                 aria-hidden="true"
             />
             <div
-                ref={glowRef}
-                className="fixed top-0 left-0 z-[9998] pointer-events-none"
+                ref={ringRef}
+                className="fixed top-0 left-0 z-[9998] pointer-events-none rounded-full"
                 style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: '50%',
-                    background: 'radial-gradient(circle, rgba(0,240,255,0.15) 0%, transparent 70%)',
-                    opacity: visible ? 1 : 0,
-                    transition: 'opacity 0.3s',
+                    width: 36,
+                    height: 36,
+                    border: '1px solid rgba(0, 240, 255, 0.35)',
+                    background: 'radial-gradient(circle, rgba(0,240,255,0.12) 0%, transparent 72%)',
+                    opacity: 0,
+                    transition: 'opacity 0.25s ease',
                     mixBlendMode: 'screen',
                 }}
                 aria-hidden="true"

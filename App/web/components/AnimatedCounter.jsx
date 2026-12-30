@@ -2,44 +2,51 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useInView } from 'framer-motion';
+import { easeOutQuint } from '../lib/math';
 
 export default function AnimatedCounter({
     target,
-    duration = 2000,
+    duration = 1400,
     suffix = '',
     prefix = '',
     className = '',
 }) {
     const ref = useRef(null);
-    const isInView = useInView(ref, { once: true, amount: 0.5 });
+    const isInView = useInView(ref, { once: true, amount: 0.4 });
+    const safeTarget = Number.isFinite(target) ? target : 0;
     const [count, setCount] = useState(0);
 
     useEffect(() => {
-        if (!isInView) return;
+        if (!isInView || safeTarget === 0) return undefined;
 
-        let start = 0;
         const startTime = performance.now();
+        let rafId = null;
 
         const step = (now) => {
             const elapsed = now - startTime;
             const progress = Math.min(elapsed / duration, 1);
-            const eased = 1 - Math.pow(1 - progress, 3);
-            const current = Math.floor(eased * target);
+            const eased = easeOutQuint(progress);
 
-            setCount(current);
-
-            if (progress < 1) {
-                requestAnimationFrame(step);
+            if (progress >= 1) {
+                setCount(safeTarget);
+                return;
             }
+            setCount(Math.round(eased * safeTarget));
+            rafId = requestAnimationFrame(step);
         };
 
-        requestAnimationFrame(step);
-    }, [isInView, target, duration]);
+        rafId = requestAnimationFrame(step);
+        return () => {
+            if (rafId !== null) cancelAnimationFrame(rafId);
+        };
+    }, [isInView, safeTarget, duration]);
+
+    const displayed = safeTarget === 0 ? 0 : count;
 
     return (
-        <span ref={ref} className={className}>
+        <span ref={ref} className={`tabular ${className}`}>
             {prefix}
-            {count}
+            {displayed}
             {suffix}
         </span>
     );

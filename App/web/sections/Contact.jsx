@@ -2,223 +2,274 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Mail, Github, Linkedin, Send, CheckCircle, AlertCircle } from 'lucide-react';
+import { Mail, Send, CheckCircle2, AlertCircle, Copy, Check, MapPin } from 'lucide-react';
 import MotionWrapper from '../components/MotionWrapper';
-
-const contactInfo = [
-    {
-        icon: <Mail size={22} />,
-        label: 'Email',
-        value: 'ayushmandixit585@gmail.com',
-        link: 'mailto:ayushmandixit585@gmail.com',
-    },
-    {
-        icon: <Github size={22} />,
-        label: 'GitHub',
-        value: '@lukeewarmcoder',
-        link: 'https://github.com/lukeewarmcoder',
-    },
-    {
-        icon: <Linkedin size={22} />,
-        label: 'LinkedIn',
-        value: 'Connect with me',
-        link: 'https://www.linkedin.com/in/ayushman-dixit-a486512b6',
-    },
-];
+import { GitHubIcon, LinkedInIcon } from '../components/SocialIcons';
+import { PROFILE } from '../data/portfolio';
 
 export default function Contact() {
-    const [form, setForm] = useState({ name: '', email: '', message: '' });
+    const [form, setForm] = useState({ name: '', email: '', message: '', company: '' });
     const [status, setStatus] = useState('idle'); // idle | sending | sent | error
+    const [copied, setCopied] = useState(false);
 
     const handleChange = (e) => {
         setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
     };
 
+    const copyEmail = async () => {
+        try {
+            await navigator.clipboard.writeText(PROFILE.email);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch {
+            window.location.href = `mailto:${PROFILE.email}`;
+        }
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!form.name || !form.email || !form.message) return;
+        // Honeypot anti-spam check
+        if (form.company) return;
+        if (!form.name.trim() || !form.email.trim() || !form.message.trim()) return;
 
         setStatus('sending');
 
         try {
-            const res = await fetch('https://formspree.io/f/xqeyqvpo', {
+            const res = await fetch(PROFILE.formspreeEndpoint, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Accept': 'application/json',
+                    Accept: 'application/json',
                 },
                 body: JSON.stringify({
-                    name: form.name,
-                    email: form.email,
-                    message: form.message,
+                    name: form.name.trim(),
+                    email: form.email.trim(),
+                    message: form.message.trim(),
                 }),
             });
 
             if (res.ok) {
                 setStatus('sent');
-                setForm({ name: '', email: '', message: '' });
-                setTimeout(() => setStatus('idle'), 4000);
+                setForm({ name: '', email: '', message: '', company: '' });
             } else {
                 setStatus('error');
-                setTimeout(() => setStatus('idle'), 4000);
             }
         } catch {
             setStatus('error');
-            setTimeout(() => setStatus('idle'), 4000);
         }
     };
 
     const inputClasses =
-        'w-full px-4 py-3.5 rounded-xl glass border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-neon-cyan/50 focus:shadow-[0_0_20px_rgba(0,240,255,0.1)] transition-all duration-300 bg-transparent';
+        'w-full px-4 py-3.5 rounded-xl bg-white/[0.03] border border-white/10 text-white text-sm placeholder-slate-500 focus:outline-none focus:border-neon-cyan/50 focus:bg-white/[0.05] transition-colors';
+
+    const channels = [
+        {
+            icon: <Mail size={19} />,
+            label: 'Email',
+            value: PROFILE.email,
+            href: `mailto:${PROFILE.email}`,
+        },
+        {
+            icon: <GitHubIcon size={19} />,
+            label: 'GitHub',
+            value: `@${PROFILE.githubUsername}`,
+            href: PROFILE.githubUrl,
+        },
+        {
+            icon: <LinkedInIcon size={18} />,
+            label: 'LinkedIn',
+            value: 'ayushman-dixit-a486512b6',
+            href: PROFILE.linkedinUrl,
+        },
+    ];
 
     return (
         <section id="contact" className="section-padding relative overflow-hidden">
-            <div className="absolute top-20 right-10 w-[500px] h-[500px] bg-neon-cyan/3 rounded-full blur-[120px] pointer-events-none" />
-            <div className="absolute bottom-20 left-10 w-[500px] h-[500px] bg-neon-purple/3 rounded-full blur-[120px] pointer-events-none" />
+            <div className="absolute top-20 right-10 w-[440px] h-[440px] bg-neon-cyan/[0.04] rounded-full blur-[130px] pointer-events-none" />
+            <div className="absolute bottom-12 left-10 w-[460px] h-[460px] bg-neon-purple/[0.05] rounded-full blur-[130px] pointer-events-none" />
 
             <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-                <MotionWrapper className="text-center mb-16">
-                    <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold text-white mb-4">
-                        Get In Touch
+                <MotionWrapper className="mb-12">
+                    <p className="font-mono text-xs uppercase tracking-[0.24em] text-neon-cyan mb-2">
+                        07 · Contact
+                    </p>
+                    <h2
+                        className="font-display font-bold text-white tracking-tight"
+                        style={{ fontSize: 'var(--text-step-4)' }}
+                    >
+                        Let&apos;s Talk &amp; Build
                     </h2>
-                    <div className="w-20 h-1 bg-gradient-to-r from-neon-cyan to-neon-blue mx-auto rounded-full mb-4" />
-                    <p className="text-slate-400 text-lg max-w-2xl mx-auto">
-                        Have a project in mind or just want to chat? I&apos;d love to hear from you!
+                    <p className="text-slate-400 mt-3 max-w-2xl">
+                        Looking for internships, hackathons, or thoughtful technical collaborations. Drop a note — I actually read every message.
                     </p>
                 </MotionWrapper>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16">
-                    {/* Contact Info */}
+                <div className="golden-grid-reverse items-start space-y-8 lg:space-y-0">
+                    {/* Channels */}
                     <MotionWrapper direction="left">
-                        <div>
-                            <h3 className="text-xl font-bold text-white mb-3">Contact Information</h3>
-                            <p className="text-slate-400 mb-8 text-sm leading-relaxed">
-                                Feel free to reach out through any of these channels. I&apos;m always open to discussing new projects, creative ideas, or opportunities.
-                            </p>
+                        <div className="space-y-4">
+                            {channels.map((item) => (
+                                <a
+                                    key={item.label}
+                                    href={item.href}
+                                    target={item.href.startsWith('http') ? '_blank' : undefined}
+                                    rel={item.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                                    className="flex items-center gap-4 p-4 glass gradient-border rounded-2xl hover-glow group"
+                                >
+                                    <div className="p-2.5 rounded-xl bg-neon-cyan/10 text-neon-cyan shrink-0">
+                                        {item.icon}
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-slate-500 text-[11px] font-mono uppercase tracking-wider">
+                                            {item.label}
+                                        </p>
+                                        <p className="text-white font-medium text-sm truncate group-hover:text-neon-cyan transition-colors">
+                                            {item.value}
+                                        </p>
+                                    </div>
+                                </a>
+                            ))}
 
-                            <div className="space-y-4">
-                                {contactInfo.map((item, i) => (
-                                    <MotionWrapper key={i} delay={i * 0.1} direction="left">
-                                        <motion.a
-                                            href={item.link}
-                                            target={item.link.startsWith('http') ? '_blank' : undefined}
-                                            rel={item.link.startsWith('http') ? 'noopener noreferrer' : undefined}
-                                            className="flex items-center gap-4 p-4 glass gradient-border rounded-2xl hover-glow group"
-                                            whileHover={{ x: 4 }}
-                                        >
-                                            <div className="p-2.5 rounded-xl bg-neon-cyan/10 text-neon-cyan group-hover:scale-110 transition-transform">
-                                                {item.icon}
-                                            </div>
-                                            <div>
-                                                <p className="text-slate-500 text-xs uppercase tracking-wider">{item.label}</p>
-                                                <p className="text-white font-medium text-sm">{item.value}</p>
-                                            </div>
-                                        </motion.a>
-                                    </MotionWrapper>
-                                ))}
-                            </div>
-
-                            {/* Social icons */}
-                            <div className="mt-8 flex gap-3">
-                                {[
-                                    { href: 'https://github.com/lukeewarmcoder', icon: <Github size={20} />, label: 'GitHub' },
-                                    { href: 'https://www.linkedin.com/in/ayushman-dixit-a486512b6', icon: <Linkedin size={20} />, label: 'LinkedIn' },
-                                ].map((s) => (
-                                    <motion.a
-                                        key={s.label}
-                                        href={s.href}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        aria-label={s.label}
-                                        className="p-3 glass rounded-xl text-slate-400 hover:text-neon-cyan border border-white/5 hover:border-neon-cyan/30 transition-all"
-                                        whileHover={{ scale: 1.1, y: -2 }}
-                                        whileTap={{ scale: 0.95 }}
-                                    >
-                                        {s.icon}
-                                    </motion.a>
-                                ))}
+                            <div className="flex flex-wrap gap-3 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={copyEmail}
+                                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl glass border border-white/10 text-xs font-medium text-slate-300 hover:text-neon-cyan hover:border-neon-cyan/35 transition-colors cursor-pointer"
+                                >
+                                    {copied ? (
+                                        <>
+                                            <Check size={14} className="text-emerald-400" />
+                                            Copied email
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Copy size={14} />
+                                            Copy email
+                                        </>
+                                    )}
+                                </button>
+                                <span className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl glass border border-white/[0.07] text-xs text-slate-400">
+                                    <MapPin size={14} className="text-neon-cyan" />
+                                    {PROFILE.location}
+                                </span>
                             </div>
                         </div>
                     </MotionWrapper>
 
                     {/* Form */}
                     <MotionWrapper direction="right">
-                        <form onSubmit={handleSubmit} className="space-y-5">
-                            <div>
-                                <label htmlFor="name" className="block text-white text-sm font-medium mb-2">Name</label>
+                        <form
+                            onSubmit={handleSubmit}
+                            className="glass gradient-border rounded-2xl p-6 sm:p-8 space-y-5"
+                        >
+                            {/* Honeypot field hidden from real users */}
+                            <div className="hidden" aria-hidden="true">
+                                <label htmlFor="company">Company</label>
                                 <input
                                     type="text"
-                                    id="name"
-                                    name="name"
-                                    value={form.name}
+                                    id="company"
+                                    name="company"
+                                    tabIndex={-1}
+                                    autoComplete="off"
+                                    value={form.company}
                                     onChange={handleChange}
-                                    className={inputClasses}
-                                    placeholder="Your name"
-                                    required
                                 />
                             </div>
-                            <div>
-                                <label htmlFor="email" className="block text-white text-sm font-medium mb-2">Email</label>
-                                <input
-                                    type="email"
-                                    id="email"
-                                    name="email"
-                                    value={form.email}
-                                    onChange={handleChange}
-                                    className={inputClasses}
-                                    placeholder="your.email@example.com"
-                                    required
-                                />
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label
+                                        htmlFor="name"
+                                        className="block text-slate-200 text-xs font-mono uppercase tracking-wider mb-2"
+                                    >
+                                        Name
+                                    </label>
+                                    <input
+                                        type="text"
+                                        id="name"
+                                        name="name"
+                                        value={form.name}
+                                        onChange={handleChange}
+                                        className={inputClasses}
+                                        placeholder="Your name"
+                                        required
+                                    />
+                                </div>
+                                <div>
+                                    <label
+                                        htmlFor="email"
+                                        className="block text-slate-200 text-xs font-mono uppercase tracking-wider mb-2"
+                                    >
+                                        Email
+                                    </label>
+                                    <input
+                                        type="email"
+                                        id="email"
+                                        name="email"
+                                        value={form.email}
+                                        onChange={handleChange}
+                                        className={inputClasses}
+                                        placeholder="you@example.com"
+                                        required
+                                    />
+                                </div>
                             </div>
+
                             <div>
-                                <label htmlFor="message" className="block text-white text-sm font-medium mb-2">Message</label>
+                                <label
+                                    htmlFor="message"
+                                    className="block text-slate-200 text-xs font-mono uppercase tracking-wider mb-2"
+                                >
+                                    Message
+                                </label>
                                 <textarea
                                     id="message"
                                     name="message"
                                     value={form.message}
                                     onChange={handleChange}
-                                    rows="5"
+                                    rows={5}
                                     className={`${inputClasses} resize-none`}
-                                    placeholder="Tell me about your project or just say hi!"
+                                    placeholder="Tell me what you're building, or ask anything."
                                     required
                                 />
                             </div>
 
-                            {/* Status messages */}
                             {status === 'sent' && (
                                 <motion.div
-                                    initial={{ opacity: 0, y: -10 }}
+                                    initial={{ opacity: 0, y: -6 }}
                                     animate={{ opacity: 1, y: 0 }}
-                                    className="flex items-center gap-2 px-4 py-3 rounded-xl bg-green-500/10 border border-green-500/20 text-green-400 text-sm"
+                                    className="flex items-center gap-2 px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-sm"
                                 >
-                                    <CheckCircle size={16} />
-                                    Message sent! I will get back to you soon.
+                                    <CheckCircle2 size={16} />
+                                    Sent — thank you for reaching out. I&apos;ll reply soon.
                                 </motion.div>
                             )}
 
                             {status === 'error' && (
                                 <motion.div
-                                    initial={{ opacity: 0, y: -10 }}
+                                    initial={{ opacity: 0, y: -6 }}
                                     animate={{ opacity: 1, y: 0 }}
-                                    className="flex items-center gap-2 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm"
+                                    className="flex items-center gap-2 px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-sm"
                                 >
                                     <AlertCircle size={16} />
-                                    Something went wrong. Please try emailing me directly.
+                                    Delivery failed. Please email me directly at {PROFILE.email}.
                                 </motion.div>
                             )}
 
-                            <motion.button
+                            <button
                                 type="submit"
-                                disabled={status === 'sending' || status === 'sent'}
-                                className="w-full px-6 py-4 bg-gradient-to-r from-neon-cyan to-neon-blue text-white rounded-xl font-semibold flex items-center justify-center gap-2 shadow-lg shadow-neon-cyan/20 hover:shadow-neon-cyan/40 transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
-                                whileHover={{ scale: status === 'idle' ? 1.02 : 1 }}
-                                whileTap={{ scale: status === 'idle' ? 0.98 : 1 }}
+                                disabled={status === 'sending'}
+                                className="hero-btn-primary w-full gap-2 text-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                             >
-                                {status === 'sending' && 'Sending...'}
-                                {status === 'sent' && <><CheckCircle size={16} /> Sent!</>}
-                                {status === 'error' && 'Try Again'}
-                                {status === 'idle' && <><Send size={16} /> Send Message</>}
-                            </motion.button>
+                                {status === 'sending' ? (
+                                    'Sending...'
+                                ) : (
+                                    <>
+                                        <Send size={15} />
+                                        {status === 'error' ? 'Try Sending Again' : 'Send Message'}
+                                    </>
+                                )}
+                            </button>
                         </form>
                     </MotionWrapper>
                 </div>

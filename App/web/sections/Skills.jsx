@@ -1,79 +1,65 @@
 'use client';
 
+import { motion } from 'framer-motion';
 import MotionWrapper from '../components/MotionWrapper';
 import TiltCard from '../components/TiltCard';
-import { motion } from 'framer-motion';
-
-const skillCategories = [
-    {
-        category: 'Languages',
-        skills: ['Python', 'JavaScript', 'TypeScript'],
-        gradient: 'from-cyan-400 to-blue-500',
-        glow: 'rgba(0, 240, 255, 0.12)',
-    },
-    {
-        category: 'Frontend',
-        skills: ['HTML', 'CSS', 'Tailwind CSS', 'React', 'Next.js'],
-        gradient: 'from-blue-400 to-purple-500',
-        glow: 'rgba(96, 165, 250, 0.12)',
-    },
-    {
-        category: 'Backend',
-        skills: ['Supabase', 'REST APIs'],
-        gradient: 'from-purple-400 to-pink-500',
-        glow: 'rgba(139, 92, 246, 0.12)',
-    },
-    {
-        category: 'Databases',
-        skills: ['PostgreSQL'],
-        gradient: 'from-pink-400 to-red-500',
-        glow: 'rgba(236, 72, 153, 0.12)',
-    },
-    {
-        category: 'Tools',
-        skills: ['Git', 'GitHub', 'VS Code', 'Vercel'],
-        gradient: 'from-orange-400 to-yellow-500',
-        glow: 'rgba(251, 146, 60, 0.12)',
-    },
-    {
-        category: 'Concepts',
-        skills: ['DSA', 'Authentication', 'API Integration', 'Responsive UI', 'Production Deployments'],
-        gradient: 'from-emerald-400 to-cyan-500',
-        glow: 'rgba(52, 211, 153, 0.12)',
-    },
-];
+import { SKILL_CATEGORIES } from '../data/portfolio';
 
 export default function Skills() {
     return (
         <section id="skills" className="section-padding relative overflow-hidden">
-            <div className="absolute top-20 left-10 w-[400px] h-[400px] bg-neon-cyan/3 rounded-full blur-[120px] pointer-events-none" />
-            <div className="absolute bottom-20 right-10 w-[500px] h-[500px] bg-neon-purple/3 rounded-full blur-[120px] pointer-events-none" />
+            <div className="absolute top-16 left-8 w-[420px] h-[420px] bg-neon-cyan/[0.04] rounded-full blur-[130px] pointer-events-none" />
+            <div className="absolute bottom-16 right-8 w-[460px] h-[460px] bg-neon-purple/[0.05] rounded-full blur-[130px] pointer-events-none" />
 
             <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-                <MotionWrapper className="text-center mb-16">
-                    <h2 className="text-3xl sm:text-4xl md:text-5xl font-display font-bold text-white mb-4">
-                        Skills & Technologies
+                <MotionWrapper className="mb-14">
+                    <p className="font-mono text-xs uppercase tracking-[0.24em] text-neon-cyan mb-2">
+                        02 · Toolkit
+                    </p>
+                    <h2
+                        className="font-display font-bold text-white tracking-tight"
+                        style={{ fontSize: 'var(--text-step-4)' }}
+                    >
+                        Skills &amp; Fundamentals
                     </h2>
-                    <div className="w-20 h-1 bg-gradient-to-r from-neon-cyan to-neon-blue mx-auto rounded-full mb-4" />
-                    <p className="text-slate-400 text-lg max-w-2xl mx-auto">
-                        A comprehensive toolkit for building modern, scalable applications
+                    <p className="text-slate-400 mt-3 max-w-2xl">
+                        Technologies I&apos;ve actually used inside projects, coursework, and cloud labs — synced with my resume.
                     </p>
                 </MotionWrapper>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {skillCategories.map((cat, ci) => (
-                        <MotionWrapper key={ci} delay={ci * 0.08}>
-                            <TiltCard glowColor={cat.glow} className="h-full">
-                                <div className="glass gradient-border rounded-2xl p-6 h-full">
-                                    <h3 className={`text-xl font-bold mb-4 bg-gradient-to-r ${cat.gradient} bg-clip-text text-transparent`}>
-                                        {cat.category}
-                                    </h3>
-                                    <div className="flex flex-wrap gap-2">
-                                        {cat.skills.map((skill, si) => (
+                {/* Bento Grid (6-column balanced layout) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-5">
+                    {SKILL_CATEGORIES.map((cat, idx) => (
+                        <MotionWrapper
+                            key={cat.id}
+                            delay={idx * 0.06}
+                            className={
+                                idx < 2
+                                    ? 'lg:col-span-3'
+                                    : idx < 4
+                                      ? 'lg:col-span-3'
+                                      : 'md:col-span-2 lg:col-span-6'
+                            }
+                        >
+                            <TiltCard glowColor={cat.glow} maxDeg={4.5} className="h-full">
+                                <div className="glass gradient-border rounded-2xl p-6 sm:p-7 h-full flex flex-col">
+                                    <div className="flex items-start justify-between gap-4 mb-2">
+                                        <h3
+                                            className={`text-xl font-display font-bold bg-linear-to-r ${cat.accent} bg-clip-text text-transparent`}
+                                        >
+                                            {cat.category}
+                                        </h3>
+                                        <span className="font-mono text-[11px] text-slate-500 tabular shrink-0">
+                                            {String(cat.skills.length).padStart(2, '0')}
+                                        </span>
+                                    </div>
+                                    <p className="text-slate-400 text-sm mb-5">{cat.summary}</p>
+                                    <div className="flex flex-wrap gap-2 mt-auto">
+                                        {cat.skills.map((skill) => (
                                             <motion.span
-                                                key={si}
-                                                whileHover={{ scale: 1.08, y: -2 }}
-                                                className={`px-3 py-1.5 text-sm rounded-full glass border border-white/10 text-slate-300 hover:text-white hover:border-white/20 cursor-default transition-colors`}
+                                                key={skill}
+                                                whileHover={{ y: -2 }}
+                                                className="px-3 py-1.5 text-sm rounded-full bg-white/[0.04] border border-white/[0.09] text-slate-200 hover:border-neon-cyan/35 hover:text-white cursor-default transition-colors"
                                             >
                                                 {skill}
                                             </motion.span>
@@ -84,14 +70,6 @@ export default function Skills() {
                         </MotionWrapper>
                     ))}
                 </div>
-
-                <MotionWrapper delay={0.6} className="mt-16 text-center">
-                    <p className="text-slate-400 text-lg">
-                        Always learning, always growing. Currently exploring{' '}
-                        <span className="text-neon-cyan font-semibold">AI integrations</span> and{' '}
-                        <span className="text-neon-purple font-semibold">advanced React patterns</span>.
-                    </p>
-                </MotionWrapper>
             </div>
         </section>
     );
